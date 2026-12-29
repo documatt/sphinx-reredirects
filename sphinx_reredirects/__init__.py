@@ -66,11 +66,9 @@ class Reredirects:
 
         # For each source-target redirect pair in conf.py
         for source, target in self.redirects_option.items():
-            target = self._relativize_target_path(source, target)
-
             # no wildcard, append source as-is
             if not self._contains_wildcard(source):
-                to_be_redirected[source] = target
+                to_be_redirected[source] = self._relativize_target_path(source, target)
                 continue
 
             assert self.app.env
@@ -86,7 +84,9 @@ class Reredirects:
 
             for doc in expanded_docs:
                 new_target = self._apply_placeholders(doc, target)
-                to_be_redirected[doc] = new_target
+                # Relativize against the matched document, whose depth can
+                # differ from the depth of the wildcard pattern.
+                to_be_redirected[doc] = self._relativize_target_path(doc, new_target)
 
         return to_be_redirected
 
@@ -139,17 +139,30 @@ class Reredirects:
 
             self._create_redirect_file(redirect_file_abs, target)
 
-    @staticmethod
-    def _relativize_target_path(source: str, target: str) -> str:
+    def _output_depth(self, source: str) -> int:
+        """Number of directories between the output root and the redirect file."""
+        suffix = getattr(self.app.builder, "out_suffix", ".html")
+        outdir = self.app.outdir
+        if not isinstance(suffix, str) or not isinstance(outdir, (str, Path)):
+            # No real builder available (for example in unit tests with mocks).
+            return source.count(SEP)
+        out = self.docname_out_path(source, suffix)
+        path = Path(outdir).joinpath(*out).with_suffix(suffix)
+        return len(path.relative_to(outdir).parts) - 1
+
+    def _relativize_target_path(self, source: str, target: str) -> str:
         """Convert any path (relative or absolute) to a relative path"""
         if not target.startswith(SEP):
             # Already a relative path
             return target
 
-        # Prepend target with ".." for each level of nesting in source.
+        # Prepend target with ".." for each directory between the output
+        # root and the generated redirect file.
         logger.debug(f"Detecting absolute path: {target} from {source}")
-        nesting_level = source.count(SEP)
-        result = SEP.join([".."] * nesting_level) + target
+        depth = self._output_depth(source)
+        # Drop the leading slash so the result is relative to the redirect
+        # file even when it sits in the output root.
+        result = SEP.join([".."] * depth + [target[len(SEP) :]])
         logger.debug(f"Relative path: {result}")
         return result
 

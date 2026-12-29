@@ -97,7 +97,7 @@ def test_dirhtml(app: Sphinx, status, warning):
     ) == _build_redirect_html("http://new.com/index")  # noqa: E501
 
     assert (
-        """Overwriting 'index.html' with redirect to '/newindex/'."""  # noqa: E501
+        """Overwriting 'index.html' with redirect to 'newindex/'."""  # noqa: E501
         in status
     )
 
@@ -111,7 +111,7 @@ def test_dirhtml(app: Sphinx, status, warning):
     ) == _build_redirect_html("../installing.html")  # noqa: E501
 
     assert (
-        """Creating redirect 'install/index.html' to '/installing/trailingslash'."""  # noqa: E501
+        """Creating redirect 'install/index.html' to '../installing/trailingslash'."""  # noqa: E501
         in status
     )
 
